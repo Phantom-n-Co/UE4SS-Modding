@@ -4,5 +4,5 @@ cmake-build-*/
 # IDE
 .idea/
 
-# Game install symlink (points to the Steam install, not source)
+# Game install symlink
 AbioticFactor/AbioticFactor
