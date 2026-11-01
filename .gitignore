@@ -6,3 +6,7 @@ cmake-build-*/
 
 # Game install symlink
 AbioticFactor/AbioticFactor
+
+xwin/
+.xwin-cache/
+CMakeUserPresets.json
