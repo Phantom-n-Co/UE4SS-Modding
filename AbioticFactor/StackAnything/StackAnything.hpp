@@ -2,6 +2,8 @@
 #include <vector>
 #include "config.hpp"
 
-void applyStackTweaks(const std::vector<ConfigEntry>& config);
+bool initGameLayout();
+
+void applyStackTweaks(const std::vector<ConfigEntry>& config, const std::wstring& dumpPath);
 
 int registerHooks();

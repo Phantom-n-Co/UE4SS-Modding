@@ -22,3 +22,7 @@ bool matchRowName(const std::vector<ConfigEntry>& config, const std::wstring& ro
 bool writeDefaultConfig(const std::wstring& path, const std::vector<std::pair<const wchar_t*, int>>& defaults);
 
 std::vector<ConfigEntry> loadConfig(const std::wstring& path, const std::vector<std::pair<const wchar_t*, int>>& defaults);
+
+bool parseDumpItemsFlag(const std::wstring& content);
+
+bool loadDumpItemsFlag(const std::wstring& path);
