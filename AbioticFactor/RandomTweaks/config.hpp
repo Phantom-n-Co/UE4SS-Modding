@@ -17,6 +17,7 @@ struct TweakConfig {
     bool disableWatchLight = false;
     bool wishingShelfTopUp = true;
     bool transmogHideSuitAndBackpack = true;
+    bool nameableTeleporters = true;
 };
 
 extern const TweakConfig kDefaultTweaks;
