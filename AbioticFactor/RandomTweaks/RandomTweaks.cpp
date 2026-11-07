@@ -17,6 +17,7 @@
 #include <Unreal/Core/Containers/Map.hpp>
 #include "teleporter_names.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -1390,6 +1391,92 @@ static void setOptionLabel(UObject* option, const std::wstring& label) {
     }
 }
 
+// Measured live: 46.125 per option row including slot padding; 20 scrollbox padding + 1 slack.
+static constexpr float kOptionRowHeight = 46.125f;
+static constexpr float kListPadding = 21.f;
+static constexpr size_t kMaxListRows = 8;
+
+static UObject* widgetSlot(UObject* widget) {
+    return getObjectProperty(widget, STR("Slot"));
+}
+
+static UObject* parentWidget(UObject* widget) {
+    return getObjectProperty(widgetSlot(widget), STR("Parent"));
+}
+
+// The slot is point-anchored: Offsets.Right is the width, Offsets.Bottom the height.
+static float* canvasSlotOffset(UObject* canvasSlot, const wchar_t* field) {
+    auto* layout = CastField<FStructProperty>(
+        canvasSlot ? canvasSlot->GetPropertyByNameInChain(STR("LayoutData")) : nullptr);
+    auto* offsets = layout && layout->GetStruct()
+                        ? CastField<FStructProperty>(layout->GetStruct()->GetPropertyByNameInChain(STR("Offsets")))
+                        : nullptr;
+    auto* prop = offsets && offsets->GetStruct()
+                     ? CastField<FFloatProperty>(offsets->GetStruct()->GetPropertyByNameInChain(field))
+                     : nullptr;
+    if (!prop) {
+        return nullptr;
+    }
+    void* anchorData = layout->ContainerPtrToValuePtr<void>(canvasSlot);
+    return prop->ContainerPtrToValuePtr<float>(offsets->ContainerPtrToValuePtr<void>(anchorData));
+}
+
+static void setVector2Param(FProperty* prop, void* value, float x, float y) {
+    auto* vector = CastField<FStructProperty>(prop);
+    UStruct* type = vector ? vector->GetStruct() : nullptr;
+    if (!type) {
+        return;
+    }
+    for (const wchar_t* axis : {L"X", L"Y"}) {
+        FProperty* member = type->GetPropertyByNameInChain(axis);
+        if (!member) {
+            return;
+        }
+        void* atValue = member->ContainerPtrToValuePtr<void>(value);
+        const float v = axis[0] == L'X' ? x : y;
+        if (member->IsA<FDoubleProperty>()) {
+            *static_cast<double*>(atValue) = v;
+        } else if (member->IsA<FFloatProperty>()) {
+            *static_cast<float*>(atValue) = v;
+        }
+    }
+}
+
+// Slate reads AlwaysShowScrollbar only when the widget is built, so it needs the UMG setter.
+static void fitNameListHeight(UObject* scroll, size_t count) {
+    const size_t rows = std::clamp<size_t>(count, 1, kMaxListRows);
+    const float newList = std::ceil(kOptionRowHeight * static_cast<float>(rows)) + kListPadding;
+    UObject* sizeBox = parentWidget(scroll);
+    UObject* frameSlot = parentWidget(parentWidget(sizeBox));
+    frameSlot = widgetSlot(frameSlot);
+    auto* heightProp = CastField<FFloatProperty>(
+        sizeBox ? sizeBox->GetPropertyByNameInChain(STR("HeightOverride")) : nullptr);
+    float* width = canvasSlotOffset(frameSlot, STR("Right"));
+    float* height = canvasSlotOffset(frameSlot, STR("Bottom"));
+    if (!heightProp || !width || !height || *height <= 0.f) {
+        log(L"teleporter: unexpected tag list layout, popup keeps its vanilla size");
+        return;
+    }
+    CallParams bar{scroll, STR("SetAlwaysShowScrollbar")};
+    bar.setBool(false);
+    bar.call();
+    CallParams setList{sizeBox, STR("SetHeightOverride")};
+    auto* heightParam = CastField<FFloatProperty>(setList.input<FFloatProperty>());
+    if (!heightParam) {
+        return;
+    }
+    const float oldList = heightProp->GetPropertyValueInContainer(sizeBox);
+    *static_cast<float*>(setList.at(heightParam)) = newList;
+    setList.call();
+    CallParams setFrame{frameSlot, STR("SetSize")};
+    if (auto* sizeParam = setFrame.input<FStructProperty>()) {
+        setVector2Param(sizeParam, setFrame.at(sizeParam), *width, *height + (newList - oldList));
+        setFrame.call();
+    }
+    log(L"teleporter: tag list with " + std::to_wstring(count) + L" name(s), " +
+        std::to_wstring(rows) + L" row(s) shown");
+}
+
 static void buildNameList(UObject* popup, const std::wstring& currentName) {
     UObject* scroll = getObjectProperty(popup, STR("Scrollbox_Options"));
     auto* optionClass = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, kTagOptionClassPath);
@@ -1454,6 +1541,7 @@ static void buildNameList(UObject* popup, const std::wstring& currentName) {
         }
     }
     log(L"teleporter: name list with " + std::to_wstring(names.size()) + L" name(s)");
+    fitNameListHeight(scroll, names.size());
 }
 
 static void post_TeleporterPopupConstruct(UnrealScriptFunctionCallableContext& Ctx, void*) {
