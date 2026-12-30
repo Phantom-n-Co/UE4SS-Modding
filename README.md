@@ -1,6 +1,6 @@
 # UE4SS Mods for Abiotic Factor
 
-C++ source monorepo of UE4SS (Unreal Engine 5) mods, built on Linux and deployed to Windows via Proton.
+C++ source monorepo of UE4SS (Unreal Engine 5) mods.
 
 ## Mods
 
@@ -24,6 +24,6 @@ cmake --build --preset game-shipping-xwin       # all targets
 
 Individual mod source code is licensed under each mod's own LICENSE file (OSL v3.0).
 
-All other files in this repository (build scripts, tooling, configuration, documentation) are © 2025–2026 Phantom and all rights reserved. See [LICENSE](LICENSE).
+All other files in this repository (build scripts, tooling, configuration, documentation) are © 2025–2026 WhitePhant0m and all rights reserved. See [LICENSE](LICENSE).
 
 Submodule dependencies carry their own licenses as noted above.
